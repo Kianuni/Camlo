@@ -87,4 +87,4 @@ These `.tendies` wallpaper packs are stored outside `Camlo/` so they add **0 byt
 
 ---
 
-> 📱 **返回 [Camlo · 开幕 主页](https://github.com/Kianuni/Camlo)** · 同作者新品 **[Lokey](https://kianuni.github.io/Lokey-Audit/)** —— 1:1 原生手感（零适应成本）、物理零联网的 iOS 中文输入法，支持 26 键全拼（含常用词组一笔滑行）、九宫格 9 键、小鹤/自然码双拼、中英混输、OpenCC 简繁与 55 万词白霜扩展包
+> 📱 **返回 [Camlo · 开幕 主页](https://github.com/Kianuni/Camlo)** · 同作者新品 **[Lokey](https://lokeyink.com/)** —— 1:1 原生手感（零适应成本）、物理零联网的 iOS 中文输入法，支持 26 键全拼（含常用词组一笔滑行）、九宫格 9 键、小鹤/自然码双拼、中英混输、OpenCC 简繁与 55 万词白霜扩展包
