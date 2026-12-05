@@ -83,6 +83,6 @@
 
 - **[📖 完整功能详解、技术原理与源码编译指南 →](./docs/FEATURES.md)**
 - **[🎨 浏览官方 76 套云端壁纸图鉴（含 13 套次元/海报 3D · 13 套 iPhone Duo 专享 · 50 套馆藏大师杰作）→](./wallpapers/README.md)**
-- **⌨️ 同作者纯离线输入法 — [Lokey](https://lokeyink.com/)**：1:1 贴合 iOS 26 原生键位比例与无级震动，零适应成本；支持 26 键点按与一笔滑行、原生双行九宫格 9 键及小鹤/自然码/微软双拼，挂载 55.4 万词白霜 + 万象离线语法包，二进制级物理零联网（[App Store 下载](https://apps.apple.com/app/lokey/id6837653938) · [审计仓库](https://github.com/Kianuni/Lokey-Audit) · [白霜语法包](https://github.com/Kianuni/lokey-frost-pack) · [词库合包工坊](https://kianuni.github.io/lokey-frost-pack/)）
+- **⌨️ 同作者纯离线输入法 — [Lokey](https://lokeyink.com/)**：1:1 贴合 iOS 26 原生键位比例与无级震动，零适应成本；支持 26 键点按与一笔滑行、原生双行九宫格 9 键及小鹤/自然码/微软双拼，挂载 55.4 万词白霜 + 万象离线语法包，二进制级物理零联网（[App Store 下载](https://apps.apple.com/app/lokey/id6837653938) · [审计仓库](https://github.com/Kianuni/Lokey-Audit) · [白霜语法包](https://github.com/Kianuni/lokey-frost-pack) · [词库合包工坊](https://studio.lokeyink.com/)）
 - **🛠️ 同作者开源项目**：[Erosion-CN](https://github.com/Kianuni/Erosion-CN) · [AppleFlow](https://github.com/Kianuni/AppleFlow) · [AppleLens](https://github.com/Kianuni/AppleLens) · [WQGuard](https://github.com/Kianuni/WQGuard) · [Enkard](https://github.com/Kianuni/Enkard)
 - **⚖️ 开源许可**：基于 **[GPLv3](./LICENSE)** 开源 · [致谢与参考项目](./docs/FEATURES.md#开源许可与致谢)
