@@ -14,6 +14,7 @@ struct PosterStyleSectionView: View {
     @Binding var posterStyle: PosterStyleSpec
     @Binding var showHomeScreenPreview: Bool
     let paletteMetrics: WallpaperPaletteMetrics?
+    var isDayNightActive: Bool = false
     var gyroSectionTitle: String = Bi("陀螺仪 3D 裸眼视差 (ParameterizedCA)", "3D Gyroscope Parallax (ParameterizedCA)")
     var styleSectionTitle: String = Bi("智能时钟字体配色 & 主屏柔焦配套", "Smart Clock Style & Home Screen Pairing")
 
@@ -47,9 +48,13 @@ struct PosterStyleSectionView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Bi("启用陀螺仪 3D 裸眼空间视差", "Enable 3D Gyroscope Spatial Parallax"))
                             .font(.subheadline.weight(.semibold))
-                        Text(Bi("自动生成防露边超采样背景层与反相前景/粒子平面，晃动手机呈现裸眼景深", "Compiles ParameterizedCA wallpaperParallaxGroups with overscanned background & inverse depth planes"))
+                        Text(
+                            isDayNightActive
+                                ? Bi("注：iOS ParameterizedCA 通道不支持系统深浅色切换，开启本项将自动关闭「昼夜双生」", "Note: iOS ParameterizedCA lacks a Light/Dark axis; enabling 3D Gyro turns off Day/Night mode")
+                                : Bi("自动生成防露边超采样背景层与反相前景/粒子平面，晃动手机呈现裸眼景深", "Compiles ParameterizedCA wallpaperParallaxGroups with overscanned background & inverse depth planes")
+                        )
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(isDayNightActive ? .orange : .secondary)
                     }
                 }
                 .tint(.purple)

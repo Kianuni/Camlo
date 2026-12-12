@@ -32,6 +32,15 @@ ALT_TINT_COLOR = "#6B4EFF"
 ESIGN_TINT_COLOR = "6B4EFF"
 
 DEFAULT_CHANGELOG_BY_VER: dict[str, str] = {
+    "1.3.5": (
+        "v1.3.5 Build 28 — 修复昼夜双生壁纸在真机锁屏不随系统深色模式切换及编辑器对调问题 (#10) | Fix On-Device Day/Night Dark Mode Switching & Studio Swap (#10):\n"
+        "1. 修复「昼夜双生」壁纸在真机锁屏上不随系统深色模式切换、一直显示日间版的问题（#10，特别感谢 @skyblue-girl 的真机对照排查与完整补丁参考）：针对 `PosterBoard / CollectionsPoster` 不按描述符 `dark` 字段换包的原生行为，将 `LayeredAnimation` 模式下的日夜图层树合并编译进同一套 `7400` `.ca` 包中，通过 `<Stage> Light` / `<Stage> Dark` 原生状态驱动真机深浅色切换，并在非激活外观下自动停用对应 `CAEmitterLayer` 粒子发射以节省锁屏功耗；\n"
+        "   (Fix On-Device Day/Night Lock Screen Switching (#10, thanks to @skyblue-girl): merges Day and Night layer trees into a single `7400` `LayeredAnimation` `.ca` bundle set driven by native `<Stage> Light` / `<Stage> Dark` states, pausing inactive appearance emitters to save battery.)\n"
+        "2. 明确 3D 陀螺仪（`ParameterizedCA`）与昼夜自动切换的通道互斥逻辑：因 iOS `ParameterizedCA` 由 `wallpaperPropertyGroups`（`v_sleep` / `v_lock` / `v_home`）驱动而无深浅色维度，工坊内开启昼夜双生与开启 3D 陀螺仪现自动二选一并给出清晰提示，同时移除无效重复的 `7401` / `wallpaper_dark.ca` 副包避免体积翻倍；\n"
+        "   (Clean Mutual Exclusion with `ParameterizedCA` 3D Gyro: automatically toggles between Day/Night `LayeredAnimation` and 3D Gyro `ParameterizedCA` with clear UI hints and removes unused duplicate dark bundles.)\n"
+        "3. 修复变身工坊点击「对调」按钮时未同步交换夜间锁屏/解锁底图与夜间抠图的问题，并升级金库 `120Hz` 实时预览舞台与 `X-Ray` 透视对同包 `Light / Dark` 状态的无缝过渡识别。\n"
+        "   (Fixes the Studio Swap button to swap night images/cutouts in lockstep, and upgrades 120Hz `LiveCAPreviewView` & X-Ray inspector for unified `Light / Dark` state transitions.)"
+    ),
     "1.3.4": (
         "v1.3.4 Build 27 — 彻底修复真机锁屏景深破框 (#7, #3) & 3D 陀螺仪重影与立体视差重塑 (#3) | Fix On-Device Clock-Depth & 3D Gyroscope Ghosting:\n"
         "1. 修复自制及官方壁纸在 iOS 真机锁屏不触发「人物/主体挡时间（景深破框）」的问题（#7, #3）：定位并满足 `WallpaperKit` (`supportsDepthEffect`) 对 `ParameterizedCA` 捆绑包路径与 `LayeredAnimation` `Floating.ca` 路径需包含 `Clownfish` 标记的系统白名单校验，防止系统日志触发 `collapsing floating view into foreground view` 将前景压到时间之下；覆盖 3D `ParameterizedCA` 与普通滑动/视频 `LayeredAnimation` 双引擎，并支持金库已有壁纸与外部导入包开机/直写自动原地自愈；\n"

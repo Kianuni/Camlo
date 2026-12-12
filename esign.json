@@ -3,8 +3,8 @@
   "identifier": "com.kianuni.Camlo.esign",
   "news": {
     "title": "Camlo · 开幕 官方更新源",
-    "caption": "最新版本：v1.3.4 · 同步于 2026-11-20 15:45",
-    "date": "2026-11-20 15:45",
+    "caption": "最新版本：v1.3.5 · 同步于 2026-12-12 21:38",
+    "date": "2026-12-12 21:38",
     "tintColor": "6B4EFF",
     "isUnlock": 1,
     "key": "",
@@ -17,14 +17,14 @@
       "name": "Camlo · 开幕",
       "bundleIdentifier": "com.kianuni.Camlo",
       "developerName": "Kianuni",
-      "version": "1.3.4",
-      "versionDate": "2026-11-20 15:44:48",
-      "downloadURL": "https://github.com/Kianuni/Camlo/releases/download/v1.3.4/Camlo_v1.3.4_Bilingual.ipa",
+      "version": "1.3.5",
+      "versionDate": "2026-12-12 21:38:22",
+      "downloadURL": "https://github.com/Kianuni/Camlo/releases/download/v1.3.5/Camlo_v1.3.5_Bilingual.ipa",
       "iconURL": "https://raw.githubusercontent.com/Kianuni/Camlo/main/PreviewIcon.png",
-      "size": 9563095,
+      "size": 9566762,
       "isNeedlock": 0,
       "appType": 1,
-      "localizedDescription": "## Camlo v1.3.4 (Build 27)\n\n### 彻底修复 iOS 真机锁屏景深破框不触发 (#7, #3)\n- **定位并满足 `WallpaperKit` 原生景深白名单校验**：通过逆向 iOS `WallpaperKit.framework` (`supportsDepthEffect`)，确认系统会在切换真机锁屏前强制检查路径中是否包含 `Clownfish` 标记（`ParameterizedCA` 检查 `wallpaper.ca` 所在 `.wallpaper` 路径；`LayeredAnimation` 检查 `floatingAnimationFileNameKey` 指向的 `Floating.ca` 路径）；若不满足，系统即记录 `Depth not supported, collapsing floating view into foreground view` 并将前景层降级压到系统时间之后（导致在 Camlo App 内能遮挡 `09:41`，回到系统真机锁屏却总是时间压人物）。\n- **双引擎与历史壁纸自动原地自愈**：现已全面升级 3D `ParameterizedCA`（`7920.Camlo_Clownfish_3D-...wallpaper`）与滑动变身/实况 `LayeredAnimation`（`7400.Clownfish_WWDC_2022-...wallpaper` / `7400.WWDC_2022_Clownfish_Floating-...ca`）；**已保存在金库或外部导入的旧版 `.tendies` 壁纸**在升级至 `v1.3.4` 后会自动原地自愈迁移，无需重新创作。\n\n### 重塑 3D 陀螺仪 (`ParameterizedCA`) 立体视差与消重影 (#3)\n- **消除主体背后「双重轮廓重影」**：将背景 (`BG`) 与前景抠图 (`FG`) 的静止超采样倍率对齐为严格 `1:1`（`1.065x`），彻底解决旧版 `1.104x` 与 `1.052x` 尺寸不一致导致静止或晃动时人物头部、剑柄外侧露出一圈较大残影的问题。\n- **自动背景遮挡补全 (Occlusion Inpainting)**：在编译 3D 陀螺仪壁纸及金库自愈旧包时，自动对被前景抠图遮住的背景区域执行多尺度金字塔与水平扫线上下文补全，晃动手机错位时背后露出自然衔接的天空/云海/背景纹理，不再出现克隆人影。\n- **增加 `sublayerTransform` 3D 透视与立体倾斜**：收窄合理平移幅度并加入 `transform.rotation.x` / `transform.rotation.y` 空间倾角变换，还原接近原生的立体视差体验。\n- **云端全部 76 套官方 `.tendies` 同步升级**：涵盖「次元 3D」「海岸海报 3D」「iPhone Duo」「馆藏名画」共 76 套官方云端包已全部重新编译并通过 `CAPackage` 与 SHA-256 校验。\n\n---\n\n### Fix On-Device Lock Screen Clock-Depth (#7, #3)\n- **Satisfies `WallpaperKit` `Clownfish` Depth Gate**: Disassembling `WallpaperKit.framework` (`supportsDepthEffect`) confirmed that iOS collapses `FLOATING` behind the system clock (`\"Depth not supported, collapsing floating view into foreground view\"`) unless `\"Clownfish\"` appears in the `ParameterizedCA` bundle path or `LayeredAnimation` `Floating.ca` path. Both Camlo compilers (`7920.Camlo_Clownfish_3D-...wallpaper` & `7400.WWDC_2022_Clownfish_Floating-...ca`), all 76 cloud `.tendies` packs, and automatic in-place Vault/import self-healing now conform cleanly.\n\n### Overhaul 3D Gyroscope (`ParameterizedCA`) Spatial Depth & Ghosting Fix (#3)\n- **Exact 1:1 Rest Registration (`1.065x`)**: Aligns `Camlo_BG_Overscan` and `Camlo_FG_Overscan` scale identically so subjects register pixel-for-pixel at neutral rest.\n- **Exterior-Inward Background Occlusion Inpainting**: Automatically inpaints the occluded region behind `cutout_lock.png` / `cutout_unlock.png` in background JPEGs so tilting reveals continuous background scenery instead of a duplicated ghost silhouette.\n- **True 3D Perspective Tilt**: Adds `sublayerTransform` perspective projection (`m34 = -0.0010`), matched `zPosition=\"0\"` parallax planes, and subtle `transform.rotation.x/y` angular tilt alongside tight balanced translation.\n\n> ⚠️ **iOS Compatibility Reminder**: On-device Computer-Free Direct Write supports **iOS / iPadOS 26.0 – 27.3 beta 1** (Apple patched `worse_query` in `27.3 beta 2`). Creation, 120Hz preview, and `.tendies` export continue to work on all versions."
+      "localizedDescription": "v1.3.5 Build 28 — 修复昼夜双生壁纸在真机锁屏不随系统深色模式切换及编辑器对调问题 (#10) | Fix On-Device Day/Night Dark Mode Switching & Studio Swap (#10):\n1. 修复「昼夜双生」壁纸在真机锁屏上不随系统深色模式切换、一直显示日间版的问题（#10，特别感谢 @skyblue-girl 的真机对照排查与完整补丁参考）：针对 `PosterBoard / CollectionsPoster` 不按描述符 `dark` 字段换包的原生行为，将 `LayeredAnimation` 模式下的日夜图层树合并编译进同一套 `7400` `.ca` 包中，通过 `<Stage> Light` / `<Stage> Dark` 原生状态驱动真机深浅色切换，并在非激活外观下自动停用对应 `CAEmitterLayer` 粒子发射以节省锁屏功耗；\n   (Fix On-Device Day/Night Lock Screen Switching (#10, thanks to @skyblue-girl): merges Day and Night layer trees into a single `7400` `LayeredAnimation` `.ca` bundle set driven by native `<Stage> Light` / `<Stage> Dark` states, pausing inactive appearance emitters to save battery.)\n2. 明确 3D 陀螺仪（`ParameterizedCA`）与昼夜自动切换的通道互斥逻辑：因 iOS `ParameterizedCA` 由 `wallpaperPropertyGroups`（`v_sleep` / `v_lock` / `v_home`）驱动而无深浅色维度，工坊内开启昼夜双生与开启 3D 陀螺仪现自动二选一并给出清晰提示，同时移除无效重复的 `7401` / `wallpaper_dark.ca` 副包避免体积翻倍；\n   (Clean Mutual Exclusion with `ParameterizedCA` 3D Gyro: automatically toggles between Day/Night `LayeredAnimation` and 3D Gyro `ParameterizedCA` with clear UI hints and removes unused duplicate dark bundles.)\n3. 修复变身工坊点击「对调」按钮时未同步交换夜间锁屏/解锁底图与夜间抠图的问题，并升级金库 `120Hz` 实时预览舞台与 `X-Ray` 透视对同包 `Light / Dark` 状态的无缝过渡识别。\n   (Fixes the Studio Swap button to swap night images/cutouts in lockstep, and upgrades 120Hz `LiveCAPreviewView` & X-Ray inspector for unified `Light / Dark` state transitions.)"
     }
   ]
 }

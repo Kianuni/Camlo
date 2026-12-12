@@ -22,7 +22,7 @@ struct CAParallaxRule: Sendable {
     let mapMax: Double
 }
 
-enum ResolvedCARenderingMode: Sendable {
+enum ResolvedCARenderingMode: Sendable, Equatable {
     case layered(backgroundURL: URL?, floatingURL: URL?, foregroundURL: URL?)
     case parameterized(caURL: URL)
     case still(imageURL: URL)
@@ -31,9 +31,20 @@ enum ResolvedCARenderingMode: Sendable {
         if case .parameterized(let url) = self { return url }
         return nil
     }
+
+    var cacheIdentity: String {
+        switch self {
+        case .layered(let bg, let fl, let fg):
+            return "layered:\(bg?.path ?? "-")|\(fl?.path ?? "-")|\(fg?.path ?? "-")"
+        case .parameterized(let ca):
+            return "param:\(ca.path)"
+        case .still(let img):
+            return "still:\(img.path)"
+        }
+    }
 }
 
-struct ResolvedCAPackageVariant: Sendable {
+struct ResolvedCAPackageVariant: Sendable, Equatable {
     let renderMode: ResolvedCARenderingMode
 }
 
@@ -235,11 +246,12 @@ enum TendiesRuntimeResolver {
         if let bgCA = caBundles.first(where: { $0.lastPathComponent.localizedCaseInsensitiveContains("background") }) {
             let flCA = caBundles.first(where: { $0.lastPathComponent.localizedCaseInsensitiveContains("floating") })
             let fgCA = caBundles.first(where: { $0.lastPathComponent.localizedCaseInsensitiveContains("foreground") })
+            let hasInBundleDark = (try? String(contentsOf: bgCA.appendingPathComponent("main.caml"), encoding: .utf8))?.contains("LKState name=\"Locked Dark\"") == true
             return ResolvedCAPackageDescriptor(
                 id: dir.path + "#fallback_\(index)",
                 title: title,
                 wantsDeviceMotion: false,
-                appearanceAware: false,
+                appearanceAware: hasInBundleDark,
                 hasDuoInnerVariant: false,
                 defaultVariant: ResolvedCAPackageVariant(
                     renderMode: .layered(backgroundURL: bgCA, floatingURL: flCA, foregroundURL: fgCA)
@@ -814,10 +826,11 @@ private struct CAPackageCanvasHostView: UIViewRepresentable {
 
     func updateUIView(_ uiView: CamloLiveStageUIView, context: Context) {
         let surfaceKey = descriptor.hasDuoInnerVariant ? duoSurface.rawValue : "std"
-        let key = "\(descriptor.id)|night=\(nightMode)|surface=\(surfaceKey)|lang=\(LocalizationManager.effectiveLanguageCode)"
+        let variant = descriptor.variant(nightMode: nightMode)
+        let key = "\(descriptor.id)|variant=\(variant.renderMode.cacheIdentity)|surface=\(surfaceKey)|lang=\(LocalizationManager.effectiveLanguageCode)"
         if context.coordinator.loadedKey != key {
             context.coordinator.loadedKey = key
-            let variant = descriptor.variant(nightMode: nightMode)
+            uiView.setNightAppearance(nightMode, animated: false)
             let err = uiView.loadVariant(
                 variant,
                 styleSummary: descriptor.styleSummary,
@@ -828,6 +841,8 @@ private struct CAPackageCanvasHostView: UIViewRepresentable {
                 onParallaxDetected(detectedParallax)
                 onLoadError(err)
             }
+        } else {
+            uiView.setNightAppearance(nightMode, animated: true)
         }
         uiView.setGyroEnabled(gyroEnabled)
         uiView.setClockVisible(showClock)
@@ -883,6 +898,7 @@ private final class CamloLiveStageUIView: UIView {
     }
 
     private var currentStage: LockScreenStage = .locked
+    private var nightAppearance = false
     private var activeDuoSurface: DuoScreenSurface = .outerCover
     private var gyroActive = false
     private var showClock = true
@@ -1020,24 +1036,42 @@ private final class CamloLiveStageUIView: UIView {
         return errorMessages.isEmpty ? nil : errorMessages.joined(separator: "\n")
     }
 
+    func setNightAppearance(_ isNight: Bool, animated: Bool) {
+        guard nightAppearance != isNight else { return }
+        nightAppearance = isNight
+        if animated && !stageControllers.isEmpty {
+            applyStageTransition(to: currentStage, immediate: false)
+        }
+    }
+
     func transition(to newStage: LockScreenStage, immediate: Bool = false) {
         let stageChanged = (newStage != currentStage) || immediate
         currentStage = newStage
         guard stageChanged else { return }
+        applyStageTransition(to: newStage, immediate: immediate)
+    }
 
+    private func applyStageTransition(to targetStage: LockScreenStage, immediate: Bool) {
         let targetStateName: String
-        switch newStage {
+        switch targetStage {
         case .sleep:  targetStateName = "Sleep"
         case .locked: targetStateName = "Locked"
         case .unlock: targetStateName = "Unlock"
         }
 
+        let appearanceSuffix = nightAppearance ? " Dark" : " Light"
         var handledByStateController = false
         for controller in stageControllers {
-            if controller.hasStateNamed(targetStateName) {
+            if controller.hasStateNamed(targetStateName + appearanceSuffix) {
+                if controller.transition(toStateNamed: targetStateName + appearanceSuffix, speed: immediate ? 2.5 : 1.0) {
+                    handledByStateController = true
+                }
+            } else if controller.hasStateNamed(targetStateName) {
                 if controller.transition(toStateNamed: targetStateName, speed: immediate ? 2.5 : 1.0) {
                     handledByStateController = true
                 }
+            } else if controller.hasStateNamed("Locked" + appearanceSuffix) {
+                _ = controller.transition(toStateNamed: "Locked" + appearanceSuffix, speed: immediate ? 2.5 : 1.0)
             } else if controller.hasStateNamed("Locked") {
                 _ = controller.transition(toStateNamed: "Locked", speed: immediate ? 2.5 : 1.0)
             } else {
@@ -1052,7 +1086,7 @@ private final class CamloLiveStageUIView: UIView {
             CATransaction.setAnimationTimingFunction(CAMediaTimingFunction(name: .easeInEaseOut))
             for target in propertyTargets {
                 let value: Double
-                switch newStage {
+                switch targetStage {
                 case .sleep:  value = target.sleepValue
                 case .locked: value = target.lockValue
                 case .unlock: value = target.homeValue
@@ -1065,7 +1099,7 @@ private final class CamloLiveStageUIView: UIView {
         if let stillImageLayer {
             CATransaction.begin()
             CATransaction.setDisableActions(immediate)
-            stillImageLayer.opacity = (newStage == .sleep) ? 0.52 : 1.0
+            stillImageLayer.opacity = (targetStage == .sleep) ? 0.52 : 1.0
             CATransaction.commit()
         }
 

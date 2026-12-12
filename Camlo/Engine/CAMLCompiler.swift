@@ -106,6 +106,22 @@ enum CAMLCompiler {
             fxParallaxName: "Camlo_FX_Parallax"
         )
 
+        /// Same logical/pixel canvas as `standardPhone`, with distinct `night_` asset & layer ID prefixes
+        /// so Day and Night layer trees coexist inside one appearance-aware `7400.WWDC_2022_*` `.ca` bundle.
+        static let nightPhone = CanvasMetrics(
+            width: 390,
+            height: 844,
+            pixelSize: CGSize(width: 1170, height: 2532),
+            assetPrefix: "night_",
+            idPrefix: "night_",
+            namePrefix: "Night ",
+            bgParallaxName: "Camlo_BG_Parallax",
+            bgOverscanName: "Camlo_BG_Overscan",
+            fgParallaxName: "Camlo_FG_Parallax",
+            fgOverscanName: "Camlo_FG_Overscan",
+            fxParallaxName: "Camlo_FX_Parallax"
+        )
+
         static let duoOuterCover = CanvasMetrics(
             width: 466,
             height: 678,
@@ -156,6 +172,41 @@ enum CAMLCompiler {
         let overrides: [StateOverride]
     }
 
+    private struct NightMorphInputs {
+        let lockImage: UIImage
+        let unlockImage: UIImage
+        let lockCutout: UIImage?
+        let unlockCutout: UIImage?
+        let particlePreset: ParticlePreset
+    }
+
+    private static let appearanceLightContainerID = "camlo_appearance_light_root"
+    private static let appearanceDarkContainerID = "camlo_appearance_dark_root"
+
+    private static func appearanceSplitSublayersXML(day: String, night: String) -> String {
+        let dayInner = day.isEmpty ? "" : "\n          <sublayers>\n\(day)\n          </sublayers>"
+        let nightInner = night.isEmpty ? "" : "\n          <sublayers>\n\(night)\n          </sublayers>"
+        return """
+                <CALayer id="\(appearanceLightContainerID)" name="Camlo Appearance Light" bounds="0 0 \(canvasW) \(canvasH)" position="\(centerX) \(centerY)" zPosition="0" opacity="1" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" contentsFormat="RGBA8" cornerCurve="circular">\(dayInner)
+                </CALayer>
+                <CALayer id="\(appearanceDarkContainerID)" name="Camlo Appearance Dark" bounds="0 0 \(canvasW) \(canvasH)" position="\(centerX) \(centerY)" zPosition="0" opacity="0" allowsEdgeAntialiasing="1" allowsGroupOpacity="1" contentsFormat="RGBA8" cornerCurve="circular">\(nightInner)
+                </CALayer>
+        """
+    }
+
+    private static func nightInputs(for spec: MorphCompileSpec) -> NightMorphInputs? {
+        guard spec.enableDayNightMode, !spec.enableGyroParallax, spec.canvasProfile != .duoDualScreen else {
+            return nil
+        }
+        return NightMorphInputs(
+            lockImage: spec.nightLockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.lockImage),
+            unlockImage: spec.nightUnlockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.unlockImage),
+            lockCutout: spec.nightLockCutout ?? (spec.nightLockImage == nil ? spec.lockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil),
+            unlockCutout: spec.nightUnlockCutout ?? (spec.nightUnlockImage == nil ? spec.unlockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil),
+            particlePreset: spec.nightParticlePreset ?? spec.particlePreset
+        )
+    }
+
     // MARK: - Public Bundle Writers
 
     static func writeMorphWallpaperDirectory(spec: MorphCompileSpec, into wallpaperDir: URL) throws {
@@ -180,41 +231,6 @@ enum CAMLCompiler {
                 spec: spec,
                 into: wallpaperDir
             )
-            if spec.enableDayNightMode {
-                let nOuterLock = spec.nightLockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.lockImage)
-                let nOuterUnlock = spec.nightUnlockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.unlockImage)
-                let nOuterLockCut = spec.nightLockCutout ?? (spec.nightLockImage == nil ? spec.lockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-                let nOuterUnlockCut = spec.nightUnlockCutout ?? (spec.nightUnlockImage == nil ? spec.unlockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-
-                let baseInnerLock = spec.innerLockImage ?? spec.lockImage
-                let baseInnerUnlock = spec.innerUnlockImage ?? spec.unlockImage
-                let nInnerLock = spec.nightInnerLockImage ?? PosterStyleGenerator.synthesizeNightImage(from: baseInnerLock)
-                let nInnerUnlock = spec.nightInnerUnlockImage ?? PosterStyleGenerator.synthesizeNightImage(from: baseInnerUnlock)
-                let nInnerLockCut = spec.nightInnerLockCutout ?? (spec.nightInnerLockImage == nil ? spec.innerLockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-                let nInnerUnlockCut = spec.nightInnerUnlockCutout ?? (spec.nightInnerUnlockImage == nil ? spec.innerUnlockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-                let nightParticles = spec.nightParticlePreset ?? spec.particlePreset
-
-                try writeDuoMorphParameterizedBundle(
-                    bundleName: "wallpaper_dark.ca",
-                    outerLockImage: nOuterLock,
-                    outerUnlockImage: nOuterUnlock,
-                    outerSleepImage: nil,
-                    outerLockCutout: nOuterLockCut,
-                    outerUnlockCutout: nOuterUnlockCut,
-                    outerLockLiveSequence: nil,
-                    outerUnlockLiveSequence: nil,
-                    innerLockImage: nInnerLock,
-                    innerUnlockImage: nInnerUnlock,
-                    innerSleepImage: nil,
-                    innerLockCutout: nInnerLockCut,
-                    innerUnlockCutout: nInnerUnlockCut,
-                    innerLockLiveSequence: nil,
-                    innerUnlockLiveSequence: nil,
-                    particlePreset: nightParticles,
-                    spec: spec,
-                    into: wallpaperDir
-                )
-            }
             return
         }
 
@@ -232,28 +248,8 @@ enum CAMLCompiler {
                 spec: spec,
                 into: wallpaperDir
             )
-            if spec.enableDayNightMode {
-                let nightLock = spec.nightLockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.lockImage)
-                let nightUnlock = spec.nightUnlockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.unlockImage)
-                let nightLockCut = spec.nightLockCutout ?? (spec.nightLockImage == nil ? spec.lockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-                let nightUnlockCut = spec.nightUnlockCutout ?? (spec.nightUnlockImage == nil ? spec.unlockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-                let nightParticles = spec.nightParticlePreset ?? spec.particlePreset
-
-                try writeMorphParameterizedBundle(
-                    bundleName: "wallpaper_dark.ca",
-                    lockImage: nightLock,
-                    unlockImage: nightUnlock,
-                    sleepImage: nil,
-                    lockCutout: nightLockCut,
-                    unlockCutout: nightUnlockCut,
-                    lockLiveSequence: nil,
-                    unlockLiveSequence: nil,
-                    particlePreset: nightParticles,
-                    spec: spec,
-                    into: wallpaperDir
-                )
-            }
         } else {
+            // Day + Night share ONE `7400.WWDC_2022_*` bundle set driven by `<Stage> Light` / `<Stage> Dark` states.
             try writeMorphLayeredBundleSet(
                 prefix: "7400.WWDC_2022",
                 lockImage: spec.lockImage,
@@ -264,30 +260,10 @@ enum CAMLCompiler {
                 lockLiveSequence: spec.lockLiveSequence,
                 unlockLiveSequence: spec.unlockLiveSequence,
                 particlePreset: spec.particlePreset,
+                night: nightInputs(for: spec),
                 spec: spec,
                 into: wallpaperDir
             )
-            if spec.enableDayNightMode {
-                let nightLock = spec.nightLockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.lockImage)
-                let nightUnlock = spec.nightUnlockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.unlockImage)
-                let nightLockCut = spec.nightLockCutout ?? (spec.nightLockImage == nil ? spec.lockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-                let nightUnlockCut = spec.nightUnlockCutout ?? (spec.nightUnlockImage == nil ? spec.unlockSubjectCutout.map { PosterStyleGenerator.synthesizeNightImage(from: $0, preserveAlpha: true) } : nil)
-                let nightParticles = spec.nightParticlePreset ?? spec.particlePreset
-
-                try writeMorphLayeredBundleSet(
-                    prefix: "7401.WWDC_2022_Dark",
-                    lockImage: nightLock,
-                    unlockImage: nightUnlock,
-                    sleepImage: nil,
-                    lockCutout: nightLockCut,
-                    unlockCutout: nightUnlockCut,
-                    lockLiveSequence: nil,
-                    unlockLiveSequence: nil,
-                    particlePreset: nightParticles,
-                    spec: spec,
-                    into: wallpaperDir
-                )
-            }
         }
     }
 
@@ -446,6 +422,7 @@ enum CAMLCompiler {
         lockLiveSequence: ExtractedVideoSequence?,
         unlockLiveSequence: ExtractedVideoSequence?,
         particlePreset: ParticlePreset,
+        night: NightMorphInputs? = nil,
         spec: MorphCompileSpec,
         into wallpaperDir: URL
     ) throws {
@@ -467,12 +444,26 @@ enum CAMLCompiler {
             preset: spec.preset,
             assetsDir: bgCA.appendingPathComponent("assets", isDirectory: true)
         )
+        let nightBgBuild = try night.map {
+            try buildAndEncodeMorphBackground(
+                lockImage: $0.lockImage,
+                unlockImage: $0.unlockImage,
+                sleepImage: nil,
+                lockLiveSequence: nil,
+                unlockLiveSequence: nil,
+                autoReversesLive: spec.liveLoopStyle == .pingPong,
+                preset: spec.preset,
+                assetsDir: bgCA.appendingPathComponent("assets", isDirectory: true),
+                canvas: .nightPhone
+            )
+        }
         let bgXML = wrapRootCAML(
             opaqueBlackBackground: true,
-            sublayersXML: bgBuild.sublayersXML,
-            overrides: bgBuild.overrides,
+            sublayersXML: nightBgBuild.map { appearanceSplitSublayersXML(day: bgBuild.sublayersXML, night: $0.sublayersXML) } ?? bgBuild.sublayersXML,
+            overrides: bgBuild.overrides + (nightBgBuild?.overrides ?? []),
             duration: spec.durationSeconds,
-            bounce: spec.springBounce
+            bounce: spec.springBounce,
+            appearanceAware: night != nil
         )
         try bgXML.data(using: .utf8)?.write(to: bgCA.appendingPathComponent("main.caml"), options: .atomic)
 
@@ -482,14 +473,26 @@ enum CAMLCompiler {
             preset: spec.preset,
             assetsDir: flCA.appendingPathComponent("assets", isDirectory: true)
         )
-        let flXML = flBuild.sublayersXML.isEmpty && flBuild.overrides.isEmpty
-            ? buildEmptyCAML(opaqueBlackRoot: false)
+        let nightFlBuild = try night.map {
+            try buildAndEncodeMorphFloating(
+                lockCutout: $0.lockCutout,
+                unlockCutout: $0.unlockCutout,
+                preset: spec.preset,
+                assetsDir: flCA.appendingPathComponent("assets", isDirectory: true),
+                canvas: .nightPhone
+            )
+        }
+        let flIsEmpty = flBuild.sublayersXML.isEmpty && flBuild.overrides.isEmpty
+            && (nightFlBuild.map { $0.sublayersXML.isEmpty && $0.overrides.isEmpty } ?? true)
+        let flXML = flIsEmpty
+            ? buildEmptyCAML(opaqueBlackRoot: false, appearanceAware: night != nil)
             : wrapRootCAML(
                 opaqueBlackBackground: false,
-                sublayersXML: flBuild.sublayersXML,
-                overrides: flBuild.overrides,
+                sublayersXML: nightFlBuild.map { appearanceSplitSublayersXML(day: flBuild.sublayersXML, night: $0.sublayersXML) } ?? flBuild.sublayersXML,
+                overrides: flBuild.overrides + (nightFlBuild?.overrides ?? []),
                 duration: spec.durationSeconds,
-                bounce: spec.springBounce
+                bounce: spec.springBounce,
+                appearanceAware: night != nil
             )
         try flXML.data(using: .utf8)?.write(to: flCA.appendingPathComponent("main.caml"), options: .atomic)
 
@@ -498,14 +501,25 @@ enum CAMLCompiler {
             includeFlashPulse: spec.preset == .flashAwaken,
             assetsDir: fgCA.appendingPathComponent("assets", isDirectory: true)
         )
-        let fgXML = fxBuild.sublayersXML.isEmpty && fxBuild.overrides.isEmpty
-            ? buildEmptyCAML(opaqueBlackRoot: false)
+        let nightFxBuild = try night.map {
+            try buildAndEncodeForegroundFX(
+                particlePreset: $0.particlePreset,
+                includeFlashPulse: spec.preset == .flashAwaken,
+                assetsDir: fgCA.appendingPathComponent("assets", isDirectory: true),
+                canvas: .nightPhone
+            )
+        }
+        let fgIsEmpty = fxBuild.sublayersXML.isEmpty && fxBuild.overrides.isEmpty
+            && (nightFxBuild.map { $0.sublayersXML.isEmpty && $0.overrides.isEmpty } ?? true)
+        let fgXML = fgIsEmpty
+            ? buildEmptyCAML(opaqueBlackRoot: false, appearanceAware: night != nil)
             : wrapRootCAML(
                 opaqueBlackBackground: false,
-                sublayersXML: fxBuild.sublayersXML,
-                overrides: fxBuild.overrides,
+                sublayersXML: nightFxBuild.map { appearanceSplitSublayersXML(day: fxBuild.sublayersXML, night: $0.sublayersXML) } ?? fxBuild.sublayersXML,
+                overrides: fxBuild.overrides + (nightFxBuild?.overrides ?? []),
                 duration: 0.65,
-                bounce: 0.25
+                bounce: 0.25,
+                appearanceAware: night != nil
             )
         try fgXML.data(using: .utf8)?.write(to: fgCA.appendingPathComponent("main.caml"), options: .atomic)
     }
@@ -1877,8 +1891,8 @@ enum CAMLCompiler {
         return (xmls, refs)
     }
 
-    private static func buildEmptyCAML(opaqueBlackRoot: Bool) -> String {
-        wrapRootCAML(opaqueBlackBackground: opaqueBlackRoot, sublayersXML: "", overrides: [], duration: 0.7, bounce: 0.3)
+    private static func buildEmptyCAML(opaqueBlackRoot: Bool, appearanceAware: Bool = false) -> String {
+        wrapRootCAML(opaqueBlackBackground: opaqueBlackRoot, sublayersXML: "", overrides: [], duration: 0.7, bounce: 0.3, appearanceAware: appearanceAware)
     }
 
     // MARK: - Symmetric 3-State & Spring Transition Serializer
@@ -1886,7 +1900,9 @@ enum CAMLCompiler {
     private static func statesAndTransitionsXML(
         overrides: [StateOverride],
         duration: Double,
-        bounce: Double
+        bounce: Double,
+        appearanceAware: Bool = false,
+        hasAppearanceSplitContainers: Bool = false
     ) -> String {
         let clampedDur = max(0.25, min(duration, 2.0))
         let clampedBounce = max(0.0, min(bounce, 1.0))
@@ -1898,15 +1914,21 @@ enum CAMLCompiler {
         let damping = max(12.0, (criticalDamping * dampingRatio).rounded())
         let durAttr = String(format: "%.2f", clampedDur)
 
-        func formatStateElements(for stage: LockScreenStage) -> String {
-            guard !overrides.isEmpty else { return "        <elements/>" }
-            var lines: [String] = ["        <elements>"]
+        func formatStateElements(for stage: LockScreenStage, appearance: String?) -> String {
+            var lines: [String] = []
             for ov in overrides {
-                let raw: Double
+                var raw: Double
                 switch stage {
                 case .sleep: raw = ov.sleepVal
                 case .locked: raw = ov.lockedVal
                 case .unlock: raw = ov.unlockVal
+                }
+                // Pause hidden appearance's CAEmitterLayer particle spawning to save Lock Screen battery/GPU
+                if let appearance, ov.keyPath == "birthRate" {
+                    let isNightTarget = ov.targetId.hasPrefix("night_")
+                    if (appearance == "Light" && isNightTarget) || (appearance == "Dark" && !isNightTarget) {
+                        raw = 0.0
+                    }
                 }
                 let typeStr = ov.isInteger ? "integer" : "real"
                 let valStr = ov.isInteger ? String(Int(raw.rounded())) : String(format: "%.4f", raw)
@@ -1916,13 +1938,23 @@ enum CAMLCompiler {
                           </LKStateSetValue>
                 """)
             }
-            lines.append("        </elements>")
-            return lines.joined(separator: "\n")
+            if let appearance, hasAppearanceSplitContainers {
+                let isDark = (appearance == "Dark")
+                lines.append("""
+                          <LKStateSetValue targetId="\(appearanceLightContainerID)" keyPath="opacity">
+                            <value type="integer" value="\(isDark ? 0 : 1)"/>
+                          </LKStateSetValue>
+                          <LKStateSetValue targetId="\(appearanceDarkContainerID)" keyPath="opacity">
+                            <value type="integer" value="\(isDark ? 1 : 0)"/>
+                          </LKStateSetValue>
+                """)
+            }
+            guard !lines.isEmpty else { return "        <elements/>" }
+            return (["        <elements>"] + lines + ["        </elements>"]).joined(separator: "\n")
         }
 
         func formatTransitionElements() -> String {
-            guard !overrides.isEmpty else { return "        <elements/>" }
-            var lines: [String] = ["        <elements>"]
+            var lines: [String] = []
             for ov in overrides {
                 lines.append("""
                           <LKStateTransitionElement targetId="\(ov.targetId)" key="\(ov.keyPath)">
@@ -1930,47 +1962,54 @@ enum CAMLCompiler {
                           </LKStateTransitionElement>
                 """)
             }
-            lines.append("        </elements>")
-            return lines.joined(separator: "\n")
+            if appearanceAware && hasAppearanceSplitContainers {
+                for cid in [appearanceLightContainerID, appearanceDarkContainerID] {
+                    lines.append("""
+                          <LKStateTransitionElement targetId="\(cid)" key="opacity">
+                            <animation type="CABasicAnimation" duration="0.45" fillMode="backwards" keyPath="opacity"/>
+                          </LKStateTransitionElement>
+                    """)
+                }
+            }
+            guard !lines.isEmpty else { return "        <elements/>" }
+            return (["        <elements>"] + lines + ["        </elements>"]).joined(separator: "\n")
         }
 
-        let lockedEls = formatStateElements(for: .locked)
-        let unlockEls = formatStateElements(for: .unlock)
-        let sleepEls = formatStateElements(for: .sleep)
+        // Apple's appearance-aware CollectionsPoster bundles (e.g. WWDC 2022 Clownfish) expose
+        // `Locked Light` / `Unlock Light` / `Sleep Light` / `Locked Dark` / `Unlock Dark` / `Sleep Dark`
+        // inside ONE bundle; PosterBoard drives appearance through `* Light` / `* Dark` state names.
+        let stages: [(LockScreenStage, String)] = [(.locked, "Locked"), (.unlock, "Unlock"), (.sleep, "Sleep")]
+        let appearances: [String?] = appearanceAware ? ["Light", "Dark"] : [nil]
         let transEls = formatTransitionElements()
+
+        var stateBlocks: [String] = []
+        var transitionBlocks: [String] = []
+        for appearance in appearances {
+            for (stage, base) in stages {
+                let stateName = appearance.map { "\(base) \($0)" } ?? base
+                stateBlocks.append("""
+                      <LKState name="\(stateName)">
+                \(formatStateElements(for: stage, appearance: appearance))
+                      </LKState>
+                """)
+                transitionBlocks.append("""
+                      <LKStateTransition fromState="*" toState="\(stateName)">
+                \(transEls)
+                      </LKStateTransition>
+                      <LKStateTransition fromState="\(stateName)" toState="*">
+                \(transEls)
+                      </LKStateTransition>
+                """)
+            }
+        }
 
         return """
             <modules/>
             <states>
-              <LKState name="Locked">
-        \(lockedEls)
-              </LKState>
-              <LKState name="Unlock">
-        \(unlockEls)
-              </LKState>
-              <LKState name="Sleep">
-        \(sleepEls)
-              </LKState>
+        \(stateBlocks.joined(separator: "\n"))
             </states>
             <stateTransitions>
-              <LKStateTransition fromState="*" toState="Unlock">
-        \(transEls)
-              </LKStateTransition>
-              <LKStateTransition fromState="Unlock" toState="*">
-        \(transEls)
-              </LKStateTransition>
-              <LKStateTransition fromState="*" toState="Locked">
-        \(transEls)
-              </LKStateTransition>
-              <LKStateTransition fromState="Locked" toState="*">
-        \(transEls)
-              </LKStateTransition>
-              <LKStateTransition fromState="*" toState="Sleep">
-        \(transEls)
-              </LKStateTransition>
-              <LKStateTransition fromState="Sleep" toState="*">
-        \(transEls)
-              </LKStateTransition>
+        \(transitionBlocks.joined(separator: "\n"))
             </stateTransitions>
         """
     }
@@ -1980,11 +2019,18 @@ enum CAMLCompiler {
         sublayersXML: String,
         overrides: [StateOverride],
         duration: Double,
-        bounce: Double
+        bounce: Double,
+        appearanceAware: Bool = false
     ) -> String {
         let bgAttr = opaqueBlackBackground ? " backgroundColor=\"0 0 0\"" : ""
         let innerSublayers = sublayersXML.isEmpty ? "" : "\n      <sublayers>\n\(sublayersXML)\n      </sublayers>"
-        let statesXML = statesAndTransitionsXML(overrides: overrides, duration: duration, bounce: bounce)
+        let statesXML = statesAndTransitionsXML(
+            overrides: overrides,
+            duration: duration,
+            bounce: bounce,
+            appearanceAware: appearanceAware,
+            hasAppearanceSplitContainers: appearanceAware && !sublayersXML.isEmpty
+        )
 
         return """
         <?xml version="1.0" encoding="UTF-8"?>

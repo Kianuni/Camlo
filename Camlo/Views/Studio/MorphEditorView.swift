@@ -285,6 +285,7 @@ struct MorphEditorView: View {
                     posterStyle: $posterStyle,
                     showHomeScreenPreview: $showHomeScreenPreview,
                     paletteMetrics: activePaletteMetrics,
+                    isDayNightActive: enableDayNightMode,
                     gyroSectionTitle: Bi("3. 陀螺仪 3D 裸眼视差 (ParameterizedCA)", "3. 3D Gyroscope Parallax (ParameterizedCA)"),
                     styleSectionTitle: Bi("4. 智能时钟配色字体 & 主屏柔焦配套", "4. Smart Clock Style & Home Screen Pairing")
                 )
@@ -363,6 +364,9 @@ struct MorphEditorView: View {
         .onChange(of: canvasProfile) { _, newProfile in
             if newProfile == .standardPhone {
                 previewDuoSurface = .outerCover
+            } else if enableDayNightMode {
+                enableDayNightMode = false
+                previewNightMode = false
             }
             let targetSize = activeOuterPixelSize
             if let rawL = rawLockImage {
@@ -385,6 +389,10 @@ struct MorphEditorView: View {
         }
         .onChange(of: enableDayNightMode) { _, enabled in
             if enabled {
+                if enableGyroParallax {
+                    enableGyroParallax = false
+                    MotionTiltManager.shared.isAutoOrbitDemo = false
+                }
                 ensureLiveSequencesFitMemoryBudget()
                 if nightLockImage == nil && nightUnlockImage == nil && (lockImage != nil || unlockImage != nil) {
                     synthesizeNightPair(switchToNightPreview: true)
@@ -392,6 +400,12 @@ struct MorphEditorView: View {
                     refreshNightPalette(for: nightLockImage)
                 }
             } else {
+                previewNightMode = false
+            }
+        }
+        .onChange(of: enableGyroParallax) { _, enabled in
+            if enabled && enableDayNightMode {
+                enableDayNightMode = false
                 previewNightMode = false
             }
         }
@@ -521,6 +535,8 @@ struct MorphEditorView: View {
                     swap(&lockLiveEnabled, &unlockLiveEnabled)
                     swap(&lockLiveSequence, &unlockLiveSequence)
                     swap(&lockLiveIsCompact, &unlockLiveIsCompact)
+                    swap(&nightLockImage, &nightUnlockImage)
+                    swap(&nightLockCutout, &nightUnlockCutout)
                     if wasExtractingUnlock && isLockActivelyLive {
                         reextractLiveSequence(forLock: true)
                     }
@@ -875,7 +891,7 @@ struct MorphEditorView: View {
                 if isExtracting {
                     HStack(spacing: 5) {
                         ProgressView().controlSize(.mini)
-                        Text(Bi("正在按安全内存抽帧…", "Extracting Jetsam-safe frames…"))
+                        Text(Bi("正在按安全内存抽帧…", "Extracting memory-safe frames…"))
                             .font(.caption2)
                             .foregroundStyle(.secondary)
                     }
@@ -1088,6 +1104,7 @@ struct MorphEditorView: View {
 
     private var dayNightDualSection: some View {
         let hasNightCutout = (nightLockCutout != nil || nightUnlockCutout != nil)
+        let isDuoLocked = (canvasProfile == .duoDualScreen)
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 ZStack {
@@ -1102,7 +1119,11 @@ struct MorphEditorView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(Bi("昼夜双生壁纸 (自动响应深色模式)", "Day/Night Dual Appearance"))
                         .font(.system(size: 15, weight: .semibold))
-                    Text(Bi("同时编译日间与夜间 CAML 包（appearanceAware），随系统深色模式自动切换", "Compiles default & dark variants into Wallpaper.plist for automatic iOS Dark Mode switching"))
+                    Text(
+                        isDuoLocked
+                            ? Bi("Duo 双屏模式固定使用 ParameterizedCA 通道，系统暂不支持锁屏深浅色自动切换", "Duo dual-screen uses ParameterizedCA, which does not support iOS Lock Screen Dark Mode auto-switching")
+                            : Bi("同包编译 Light / Dark 双态图层树随系统深浅色切换（与 3D 陀螺仪视差自动二选一）", "Compiles unified Light / Dark state trees for automatic iOS Dark Mode switching (mutually exclusive with 3D Gyro)")
+                    )
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -1112,6 +1133,7 @@ struct MorphEditorView: View {
                 Toggle("", isOn: $enableDayNightMode.animation(.spring(response: 0.35, dampingFraction: 0.85)))
                     .labelsHidden()
                     .tint(.indigo)
+                    .disabled(isDuoLocked)
             }
 
             if enableDayNightMode {

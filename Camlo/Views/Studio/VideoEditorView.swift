@@ -413,7 +413,7 @@ struct VideoEditorView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(Bi("高清画质（自适应 ≤540×1170）", "HD Resolution (Adaptive ≤540×1170)"))
                             .font(.subheadline.weight(.medium))
-                        Text(Bi("自动控制在 40 帧内防止系统杀后台；关闭则用 360×780 省内存模式", "Caps at 40 frames to prevent Jetsam; turn off for 360×780 fast mode"))
+                        Text(Bi("自动控制在 40 帧内防止系统杀后台；关闭则用 360×780 省内存模式", "Caps at 40 frames to prevent background memory resets; turn off for 360×780 fast mode"))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

@@ -133,11 +133,15 @@ final class TendiesVaultStore: ObservableObject {
         let pkgRoot = CamloPaths.packagesDir.appendingPathComponent(folderName, isDirectory: true)
         let descrDir = pkgRoot.appendingPathComponent(descrUUID, isDirectory: true)
 
-        let dayMetrics = PosterStyleGenerator.analyzePalette(of: spec.lockImage)
+        let effectiveDayNight = spec.enableDayNightMode && !spec.enableGyroParallax && (spec.canvasProfile != .duoDualScreen)
+        var effectiveSpec = spec
+        effectiveSpec.enableDayNightMode = effectiveDayNight
+
+        let dayMetrics = PosterStyleGenerator.analyzePalette(of: effectiveSpec.lockImage)
         let nightMetrics: WallpaperPaletteMetrics?
-        if spec.enableDayNightMode {
+        if effectiveDayNight {
             nightMetrics = PosterStyleGenerator.analyzePalette(
-                of: spec.nightLockImage ?? PosterStyleGenerator.synthesizeNightImage(from: spec.lockImage)
+                of: effectiveSpec.nightLockImage ?? PosterStyleGenerator.synthesizeNightImage(from: effectiveSpec.lockImage)
             )
         } else {
             nightMetrics = nil
@@ -145,14 +149,14 @@ final class TendiesVaultStore: ObservableObject {
 
         let wallpaperDir = try Self.scaffoldPosterDescriptor(
             at: descrDir,
-            enableGyro: spec.enableGyroParallax,
-            enableDayNight: spec.enableDayNightMode,
-            canvasProfile: spec.canvasProfile,
-            posterStyle: spec.posterStyle,
+            enableGyro: effectiveSpec.enableGyroParallax,
+            enableDayNight: effectiveDayNight,
+            canvasProfile: effectiveSpec.canvasProfile,
+            posterStyle: effectiveSpec.posterStyle,
             dayMetrics: dayMetrics,
             nightMetrics: nightMetrics
         )
-        try CAMLCompiler.writeMorphWallpaperDirectory(spec: spec, into: wallpaperDir)
+        try CAMLCompiler.writeMorphWallpaperDirectory(spec: effectiveSpec, into: wallpaperDir)
         PosterBoardBridge.synchronizeCollectionsIdentifier(in: descrDir)
 
         let thumbName = try saveThumbnail(from: spec.lockImage, itemID: itemID)
@@ -167,7 +171,7 @@ final class TendiesVaultStore: ObservableObject {
         if spec.enableGyroParallax {
             summaryParts.append(Bi("3D 陀螺仪", "3D Gyro"))
         }
-        if spec.enableDayNightMode {
+        if effectiveDayNight {
             summaryParts.append(Bi("昼夜双生", "Day/Night"))
         }
         if spec.lockLiveSequence != nil || spec.unlockLiveSequence != nil {
@@ -705,6 +709,8 @@ final class TendiesVaultStore: ObservableObject {
         let pkgDir = CamloPaths.packagesDir.appendingPathComponent(item.storageFolderName, isDirectory: true)
         var totalLayers = 0
         var stateNamesSet = Set<String>()
+        var hasLightStates = false
+        var hasDarkStates = false
         var transitionCount = 0
         var animationCount = 0
         var hasFloating = false
@@ -779,8 +785,20 @@ final class TendiesVaultStore: ObservableObject {
                     if xml.contains("<wallpapers") && xml.contains("BACKGROUND_INNER") {
                         hasDuoDualCanvas = true
                     }
-                    for st in ["Sleep", "Locked", "Unlock"] where xml.contains("LKState name=\"\(st)\"") {
-                        stateNamesSet.insert(st)
+                    for st in ["Sleep", "Locked", "Unlock"] {
+                        if xml.contains("LKState name=\"\(st)\"")
+                            || xml.contains("LKState name=\"\(st) Light\"")
+                            || xml.contains("LKState name=\"\(st) Dark\"") {
+                            stateNamesSet.insert(st)
+                        }
+                    }
+                    if xml.contains("LKState name=\"Locked Light\"") {
+                        hasLightStates = true
+                        isAppearanceAware = true
+                    }
+                    if xml.contains("LKState name=\"Locked Dark\"") {
+                        hasDarkStates = true
+                        isAppearanceAware = true
                     }
                     if xml.contains("<wallpaperPropertyGroups") && xml.contains("<v_lock") {
                         stateNamesSet.formUnion(["Sleep", "Locked", "Unlock"])
@@ -816,7 +834,9 @@ final class TendiesVaultStore: ObservableObject {
             canvasWidth: canvasW,
             canvasHeight: canvasH,
             totalLayers: totalLayers,
-            stateNames: ["Sleep", "Locked", "Unlock"].filter { stateNamesSet.contains($0) },
+            stateNames: ["Sleep", "Locked", "Unlock"].filter { stateNamesSet.contains($0) }
+                + (hasLightStates ? ["Light"] : [])
+                + (hasDarkStates ? ["Dark"] : []),
             transitionCount: transitionCount,
             animationCount: animationCount,
             hasFloatingDepth: hasFloating,
@@ -1036,16 +1056,8 @@ final class TendiesVaultStore: ObservableObject {
                 "name": "Lavender",
                 "type": "ParameterizedCA"
             ]
-            if enableDayNight {
-                lockAndHomeDict["dark"] = [
-                    "assetFileName": "wallpaper_dark.ca",
-                    "identifier": 7921,
-                    "name": "Lavender Dark",
-                    "type": "ParameterizedCA"
-                ]
-            }
             wallpaperPlistDict = [
-                "appearanceAware": enableDayNight,
+                "appearanceAware": false,
                 "contentVersion": canvasProfile == .duoDualScreen ? 1.11 : 1.07,
                 "family": "Marble",
                 "identifier": 7920,
@@ -1070,10 +1082,12 @@ final class TendiesVaultStore: ObservableObject {
                 "type": "LayeredAnimation"
             ]
             if enableDayNight {
+                // Apple's WWDC 2022 CollectionsPoster reuses the same `7400.*` bundles in `dark` and switches
+                // via `Locked Light` / `Locked Dark` (and `Unlock` / `Sleep` Light/Dark) states inside one `.ca` set.
                 lockAndHomeDict["dark"] = [
-                    "backgroundAnimationFileName": "7401.WWDC_2022_Dark_Background-390w-844h@3x~iphone.ca",
-                    "floatingAnimationFileNameKey": "7401.WWDC_2022_Dark_Clownfish_Floating-390w-844h@3x~iphone.ca",
-                    "foregroundAnimationFileName": "7401.WWDC_2022_Dark_Foreground-390w-844h@3x~iphone.ca",
+                    "backgroundAnimationFileName": "7400.WWDC_2022_Background-390w-844h@3x~iphone.ca",
+                    "floatingAnimationFileNameKey": "7400.WWDC_2022_Clownfish_Floating-390w-844h@3x~iphone.ca",
+                    "foregroundAnimationFileName": "7400.WWDC_2022_Foreground-390w-844h@3x~iphone.ca",
                     "identifier": 7401,
                     "name": "WWDC 2022 Dark",
                     "type": "LayeredAnimation"
